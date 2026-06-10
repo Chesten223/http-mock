@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTTP Mock Server — Client-Side Request Simulator</title>
+<meta name="description" content="Client-side HTTP mock server for defining endpoints, simulating responses, and testing API interactions. Dark theme developer tool.">
+<meta property="og:title" content="HTTP Mock Server">
+<meta property="og:description" content="Client-side HTTP mock server for defining endpoints, simulating responses, and testing API interactions.">
+<meta property="og:type" content="website">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0a0a0a;--card:#111827;--accent:#22c55e;--accent-hover:#16a34a;--text:#e5e7eb;--muted:#9ca3af;--border:#1f2937;--danger:#ef4444;--danger-hover:#dc2626;--warn:#f59e0b;--info:#3b82f6;--radius:8px;--font:system-ui,-apple-system,sans-serif}
+html{font-size:14px}
+body{background:var(--bg);color:var(--text);font-family:var(--font);line-height:1.5;min-height:100vh}
+a{color:var(--accent);text-decoration:none}
+button{font-family:var(--font);cursor:pointer;border:none;border-radius:var(--radius);padding:8px 16px;font-size:.875rem;font-weight:500;transition:all .15s}
+input,select,textarea{font-family:var(--font);background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);padding:8px 12px;font-size:.875rem;outline:none;transition:border-color .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+textarea{resize:vertical}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%239ca3af'%3E%3Cpath d='M6 8L1 3h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
+.container{max-width:1200px;margin:0 auto;padding:20px}
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 0;border-bottom:1px solid var(--border);margin-bottom:24px;flex-wrap:wrap;gap:12px}
+header h1{font-size:1.5rem;font-weight:700;display:flex;align-items:center;gap:10px}
+header h1 span{color:var(--accent)}
+.header-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn-primary{background:var(--accent);color:#000}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-secondary{background:var(--border);color:var(--text)}
+.btn-secondary:hover{background:#374151}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-danger:hover{background:var(--danger-hover)}
+.btn-sm{padding:4px 10px;font-size:.75rem}
+.btn-icon{padding:6px 8px;font-size:.8rem}
+.tabs{display:flex;gap:4px;margin-bottom:20px;border-bottom:1px solid var(--border);padding-bottom:0}
+.tab{padding:10px 20px;background:transparent;color:var(--muted);border-radius:var(--radius) var(--radius) 0 0;border:none;font-weight:500;position:relative;bottom:-1px;border-bottom:2px solid transparent}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);background:rgba(34,197,94,.05)}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+.card-header h3{font-size:1rem;font-weight:600}
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:4px;font-size:.7rem;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.badge-get{background:rgba(34,197,94,.15);color:#22c55e}
+.badge-post{background:rgba(59,130,246,.15);color:#3b82f6}
+.badge-put{background:rgba(245,158,11,.15);color:#f59e0b}
+.badge-patch{background:rgba(168,85,247,.15);color:#a855f7}
+.badge-delete{background:rgba(239,68,68,.15);color:#ef4444}
+.badge-head{background:rgba(156,163,175,.15);color:#9ca3af}
+.badge-options{background:rgba(156,163,175,.15);color:#9ca3af}
+.endpoint-list{display:flex;flex-direction:column;gap:8px}
+.endpoint-item{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px;display:flex;align-items:center;gap:12px;transition:border-color .15s;flex-wrap:wrap}
+.endpoint-item:hover{border-color:#374151}
+.endpoint-method{font-weight:700;font-size:.75rem;min-width:70px;text-align:center;padding:4px 0}
+.endpoint-path{font-family:'SF Mono',Monaco,Consolas,monospace;font-size:.85rem;flex:1;min-width:120px;word-break:break-all}
+.endpoint-status{font-size:.8rem;color:var(--muted);min-width:40px}
+.endpoint-delay{font-size:.75rem;color:var(--muted)}
+.endpoint-actions{display:flex;gap:4px}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:12px}
+.form-grid .full-width{grid-column:1/-1}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group label{font-size:.75rem;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.5px}
+.headers-editor{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.header-row{display:flex;gap:8px;align-items:center}
+.header-row input{flex:1}
+.header-row button{flex-shrink:0}
+.request-log{display:flex;flex-direction:column;gap:6px}
+.log-item{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;font-family:'SF Mono',Monaco,Consolas,monospace;font-size:.8rem;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.log-time{color:var(--muted);font-size:.7rem;min-width:70px}
+.log-method{font-weight:700;min-width:55px}
+.log-path{flex:1;word-break:break-all;min-width:100px}
+.log-status{font-weight:600;min-width:30px}
+.log-delay{color:var(--muted);font-size:.75rem}
+.log-body-toggle{color:var(--accent);cursor:pointer;font-size:.75rem;font-family:var(--font)}
+.log-body{display:none;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:8px;margin-top:8px;white-space:pre-wrap;word-break:break-all;max-height:200px;overflow:auto;font-size:.75rem;grid-column:1/-1}
+.log-body.visible{display:block}
+.preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.preset-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;cursor:pointer;transition:border-color .15s}
+.preset-card:hover{border-color:var(--accent)}
+.preset-card h4{font-size:.95rem;margin-bottom:6px;color:var(--accent)}
+.preset-card p{font-size:.8rem;color:var(--muted);line-height:1.4}
+.empty-state{text-align:center;padding:40px 20px;color:var(--muted)}
+.empty-state svg{margin-bottom:12px;opacity:.4}
+.empty-state p{font-size:.9rem}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.visible{display:flex}
+.modal{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px;width:100%;max-width:700px;max-height:90vh;overflow-y:auto}
+.modal h2{margin-bottom:16px;font-size:1.1rem}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--card);border:1px solid var(--accent);border-radius:var(--radius);padding:10px 16px;font-size:.85rem;z-index:200;opacity:0;transform:translateY(10px);transition:all .2s;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+.search-bar{display:flex;gap:8px;margin-bottom:16px}
+.search-bar input{flex:1}
+@media(max-width:640px){
+  .form-grid{grid-template-columns:1fr}
+  .endpoint-item{flex-direction:column;align-items:flex-start}
+  .endpoint-actions{align-self:flex-end}
+  header h1{font-size:1.2rem}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1><span>⬡</span> HTTP Mock Server</h1>
+    <div class="header-actions">
+      <button class="btn-secondary btn-sm" onclick="exportConfig()">Export JSON</button>
+      <button class="btn-secondary btn-sm" onclick="triggerImport()">Import JSON</button>
+      <input type="file" id="importFile" accept=".json" style="display:none" onchange="importConfig(event)">
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="endpoints">Endpoints</button>
+    <button class="tab" data-tab="log">Request Log</button>
+    <button class="tab" data-tab="presets">Presets</button>
+  </div>
+
+  <!-- ENDPOINTS TAB -->
+  <div class="tab-panel active" id="tab-endpoints">
+    <div class="card">
+      <div class="card-header">
+        <h3>Mock Endpoints</h3>
+        <button class="btn-primary btn-sm" onclick="openEditor()">+ Add Endpoint</button>
+      </div>
+      <div id="endpointList" class="endpoint-list"></div>
+    </div>
+  </div>
+
+  <!-- LOG TAB -->
+  <div class="tab-panel" id="tab-log">
+    <div class="card">
+      <div class="card-header">
+        <h3>Request Log</h3>
+        <button class="btn-secondary btn-sm" onclick="clearLog()">Clear</button>
+      </div>
+      <div class="search-bar">
+        <input type="text" id="logSearch" placeholder="Filter by method, path, or status..." oninput="renderLog()">
+      </div>
+      <div id="requestLog" class="request-log"></div>
+    </div>
+  </div>
+
+  <!-- PRESETS TAB -->
+  <div class="tab-panel" id="tab-presets">
+    <div class="card">
+      <div class="card-header"><h3>Load a Preset</h3></div>
+      <div class="preset-grid">
+        <div class="preset-card" onclick="loadPreset('rest')">
+          <h4>REST API</h4>
+          <p>CRUD endpoints for a users resource with GET, POST, PUT, DELETE.</p>
+        </div>
+        <div class="preset-card" onclick="loadPreset('graphql')">
+          <h4>GraphQL</h4>
+          <p>Single POST /graphql endpoint with query/mutation examples.</p>
+        </div>
+        <div class="preset-card" onclick="loadPreset('errors')">
+          <h4>Error Responses</h4>
+          <p>400, 401, 403, 404, 500 status codes for error handling tests.</p>
+        </div>
+        <div class="preset-card" onclick="loadPreset('auth')">
+          <h4>Auth Flow</h4>
+          <p>Login, logout, refresh token, and me endpoints.</p>
+        </div>
+        <div class="preset-card" onclick="loadPreset('pagination')">
+          <h4>Pagination</h4>
+          <p>Paginated list endpoints with page/limit parameters.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EDITOR MODAL -->
+<div class="modal-overlay" id="editorModal">
+  <div class="modal">
+    <h2 id="editorTitle">Add Endpoint</h2>
+    <input type="hidden" id="editId">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Method</label>
+        <select id="editMethod">
+          <option value="GET">GET</option>
+          <option value="POST">POST</option>
+          <option value="PUT">PUT</option>
+          <option value="PATCH">PATCH</option>
+          <option value="DELETE">DELETE</option>
+          <option value="HEAD">HEAD</option>
+          <option value="OPTIONS">OPTIONS</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Path</label>
+        <input type="text" id="editPath" placeholder="/api/users">
+      </div>
+      <div class="form-group">
+        <label>Status Code</label>
+        <input type="number" id="editStatus" value="200" min="100" max="599">
+      </div>
+      <div class="form-group">
+        <label>Response Type</label>
+        <select id="editResponseType">
+          <option value="application/json">JSON</option>
+          <option value="application/xml">XML</option>
+          <option value="text/html">HTML</option>
+          <option value="text/plain">Plain Text</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Delay (ms)</label>
+        <input type="number" id="editDelay" value="0" min="0" max="5000" step="50">
+        <span style="font-size:.7rem;color:var(--muted)">0–5000ms</span>
+      </div>
+    </div>
+    <div class="form-group full-width" style="margin-bottom:12px">
+      <label>Response Body</label>
+      <textarea id="editBody" rows="8" style="width:100%;font-family:'SF Mono',Monaco,Consolas,monospace;font-size:.8rem" placeholder='{ "message": "hello" }'></textarea>
+    </div>
+    <div class="form-group full-width">
+      <label>Custom Headers</label>
+      <div class="headers-editor" id="headersEditor"></div>
+      <button class="btn-secondary btn-sm" style="margin-top:8px" onclick="addHeaderRow()">+ Add Header</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeEditor()">Cancel</button>
+      <button class="btn-primary" onclick="saveEndpoint()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'httpMock_endpoints';
+const LOG_KEY = 'httpMock_log';
+let endpoints = [];
+let requestLog = [];
+
+// ---- Tabs ----
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+// ---- Persistence ----
+function load() {
+  try { endpoints = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { endpoints = []; }
+  try { requestLog = JSON.parse(localStorage.getItem(LOG_KEY)) || []; } catch { requestLog = []; }
+}
+function saveEndpoints() { localStorage.setItem(STORAGE_KEY, JSON.stringify(endpoints)); }
+function saveLog() { localStorage.setItem(LOG_KEY, JSON.stringify(requestLog)); }
+
+// ---- Toast ----
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ---- Copy ----
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(() => toast('Copied to clipboard'));
+}
+
+// ---- Render Endpoints ----
+function renderEndpoints() {
+  const list = document.getElementById('endpointList');
+  if (!endpoints.length) {
+    list.innerHTML = '<div class="empty-state"><p>No endpoints yet. Add one or load a preset.</p></div>';
+    return;
+  }
+  list.innerHTML = endpoints.map((ep, i) => {
+    const methodClass = 'badge-' + ep.method.toLowerCase();
+    return `<div class="endpoint-item">
+      <span class="endpoint-method badge ${methodClass}">${ep.method}</span>
+      <span class="endpoint-path">${esc(ep.path)}</span>
+      <span class="endpoint-status">${ep.statusCode}</span>
+      ${ep.delay ? '<span class="endpoint-delay">' + ep.delay + 'ms</span>' : ''}
+      <div class="endpoint-actions">
+        <button class="btn-secondary btn-sm" onclick="copyCurl(${i})" title="Copy curl">⎘</button>
+        <button class="btn-secondary btn-sm" onclick="openEditor(${i})" title="Edit">✎</button>
+        <button class="btn-danger btn-sm" onclick="deleteEndpoint(${i})" title="Delete">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// ---- Render Log ----
+function renderLog() {
+  const container = document.getElementById('requestLog');
+  const filter = (document.getElementById('logSearch').value || '').toLowerCase();
+  const filtered = filter
+    ? requestLog.filter(r => (r.method + ' ' + r.path + ' ' + r.status).toLowerCase().includes(filter))
+    : requestLog;
+  if (!filtered.length) {
+    container.innerHTML = '<div class="empty-state"><p>No requests logged.</p></div>';
+    return;
+  }
+  container.innerHTML = filtered.map((r, i) => {
+    const methodClass = 'color:' + methodColor(r.method);
+    return `<div class="log-item">
+      <span class="log-time">${r.time}</span>
+      <span class="log-method" style="${methodClass}">${r.method}</span>
+      <span class="log-path">${esc(r.path)}</span>
+      <span class="log-status" style="color:${statusColor(r.status)}">${r.status}</span>
+      ${r.delay ? '<span class="log-delay">' + r.delay + 'ms</span>' : ''}
+      <span class="log-body-toggle" onclick="toggleLogBody(this)">body</span>
+      <div class="log-body">${esc(r.body || '(empty)')}</div>
+    </div>`;
+  }).join('');
+}
+
+function toggleLogBody(el) {
+  const body = el.nextElementSibling;
+  body.classList.toggle('visible');
+  el.textContent = body.classList.contains('visible') ? 'hide' : 'body';
+}
+
+function methodColor(m) {
+  const map = {GET:'#22c55e',POST:'#3b82f6',PUT:'#f59e0b',PATCH:'#a855f7',DELETE:'#ef4444',HEAD:'#9ca3af',OPTIONS:'#9ca3af'};
+  return map[m] || '#e5e7eb';
+}
+function statusColor(s) {
+  if (s >= 200 && s < 300) return '#22c55e';
+  if (s >= 300 && s < 400) return '#3b82f6';
+  if (s >= 400 && s < 500) return '#f59e0b';
+  return '#ef4444';
+}
+
+function clearLog() { requestLog = []; saveLog(); renderLog(); }
+
+// ---- Editor ----
+let headerRowCount = 0;
+function openEditor(idx) {
+  const modal = document.getElementById('editorModal');
+  const isEdit = typeof idx === 'number';
+  document.getElementById('editorTitle').textContent = isEdit ? 'Edit Endpoint' : 'Add Endpoint';
+  document.getElementById('editId').value = isEdit ? idx : '';
+  if (isEdit) {
+    const ep = endpoints[idx];
+    document.getElementById('editMethod').value = ep.method;
+    document.getElementById('editPath').value = ep.path;
+    document.getElementById('editStatus').value = ep.statusCode;
+    document.getElementById('editResponseType').value = ep.responseType;
+    document.getElementById('editDelay').value = ep.delay || 0;
+    document.getElementById('editBody').value = ep.body || '';
+    // headers
+    const editor = document.getElementById('headersEditor');
+    editor.innerHTML = '';
+    headerRowCount = 0;
+    if (ep.headers && typeof ep.headers === 'object') {
+      for (const [k, v] of Object.entries(ep.headers)) {
+        addHeaderRow(k, v);
+      }
+    }
+  } else {
+    document.getElementById('editMethod').value = 'GET';
+    document.getElementById('editPath').value = '';
+    document.getElementById('editStatus').value = '200';
+    document.getElementById('editResponseType').value = 'application/json';
+    document.getElementById('editDelay').value = '0';
+    document.getElementById('editBody').value = '';
+    document.getElementById('headersEditor').innerHTML = '';
+    headerRowCount = 0;
+  }
+  modal.classList.add('visible');
+}
+function closeEditor() { document.getElementById('editorModal').classList.remove('visible'); }
+
+function addHeaderRow(key, val) {
+  const editor = document.getElementById('headersEditor');
+  const row = document.createElement('div');
+  row.className = 'header-row';
+  row.innerHTML = `<input type="text" placeholder="Header name" value="${esc(key||'')}"><input type="text" placeholder="Value" value="${esc(val||'')}"><button class="btn-danger btn-sm btn-icon" onclick="this.parentElement.remove()">✕</button>`;
+  editor.appendChild(row);
+  headerRowCount++;
+}
+
+function saveEndpoint() {
+  const path = document.getElementById('editPath').value.trim();
+  if (!path) { toast('Path is required'); return; }
+  const method = document.getElementById('editMethod').value;
+  const statusCode = parseInt(document.getElementById('editStatus').value) || 200;
+  const responseType = document.getElementById('editResponseType').value;
+  const delay = Math.min(5000, Math.max(0, parseInt(document.getElementById('editDelay').value) || 0));
+  const body = document.getElementById('editBody').value;
+  // collect headers
+  const headers = {};
+  document.querySelectorAll('#headersEditor .header-row').forEach(row => {
+    const inputs = row.querySelectorAll('input');
+    const k = inputs[0].value.trim();
+    const v = inputs[1].value.trim();
+    if (k) headers[k] = v;
+  });
+  const ep = { method, path, statusCode, responseType, delay, body, headers };
+  const idx = document.getElementById('editId').value;
+  if (idx !== '') {
+    endpoints[parseInt(idx)] = ep;
+  } else {
+    endpoints.push(ep);
+  }
+  saveEndpoints();
+  renderEndpoints();
+  closeEditor();
+  toast('Endpoint saved');
+}
+
+function deleteEndpoint(idx) {
+  endpoints.splice(idx, 1);
+  saveEndpoints();
+  renderEndpoints();
+  toast('Endpoint deleted');
+}
+
+// ---- Curl ----
+function copyCurl(idx) {
+  const ep = endpoints[idx];
+  if (!ep) return;
+  let parts = [`curl -X ${ep.method}`];
+  parts.push(`'http://localhost${ep.path}'`);
+  if (ep.headers && typeof ep.headers === 'object') {
+    for (const [k, v] of Object.entries(ep.headers)) {
+      parts.push(`-H '${k}: ${v}'`);
+    }
+  }
+  if (ep.responseType) {
+    parts.push(`-H 'Accept: ${ep.responseType}'`);
+  }
+  if (ep.body && ['POST','PUT','PATCH'].includes(ep.method)) {
+    parts.push(`-d '${ep.body.replace(/'/g, "\\'")}'`);
+  }
+  copyText(parts.join(' \\\n  '));
+}
+
+// ---- Simulate Request ----
+function simulateRequest(method, path, reqBody) {
+  const match = endpoints.find(ep => ep.method === method && ep.path === path) ||
+                endpoints.find(ep => ep.method === method && pathToRegex(ep.path).test(path));
+  if (!match) {
+    logRequest(method, path, 404, 0, '{"error":"No matching endpoint"}');
+    return { status: 404, body: '{"error":"No matching endpoint"}', headers: {} };
+  }
+  const delay = match.delay || 0;
+  const status = match.statusCode || 200;
+  const headers = { 'Content-Type': match.responseType || 'application/json', ...(match.headers || {}) };
+  const body = match.body || '';
+  logRequest(method, path, status, delay, body);
+  return { status, body, headers, delay };
+}
+
+function pathToRegex(p) {
+  try { return new RegExp('^' + p.replace(/:[^/]+/g, '[^/]+') + '$'); } catch { return /$^/; }
+}
+
+function logRequest(method, path, status, delay, body) {
+  const now = new Date();
+  const time = now.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  requestLog.unshift({ method, path, status, delay, body, time });
+  if (requestLog.length > 200) requestLog.length = 200;
+  saveLog();
+  renderLog();
+}
+
+// ---- Import / Export ----
+function exportConfig() {
+  const json = JSON.stringify(endpoints, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'http-mock-config.json'; a.click();
+  URL.revokeObjectURL(url);
+  toast('Config exported');
+}
+
+function triggerImport() { document.getElementById('importFile').click(); }
+
+function importConfig(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!Array.isArray(data)) throw new Error('Expected array');
+      endpoints = data;
+      saveEndpoints();
+      renderEndpoints();
+      toast('Config imported (' + data.length + ' endpoints)');
+    } catch (err) {
+      toast('Import failed: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+// ---- Presets ----
+const presets = {
+  rest: [
+    { method:'GET', path:'/api/users', statusCode:200, responseType:'application/json', delay:100, body:'[\n  { "id": 1, "name": "Alice", "email": "alice@example.com" },\n  { "id": 2, "name": "Bob", "email": "bob@example.com" }\n]', headers:{} },
+    { method:'GET', path:'/api/users/:id', statusCode:200, responseType:'application/json', delay:80, body:'{ "id": 1, "name": "Alice", "email": "alice@example.com" }', headers:{} },
+    { method:'POST', path:'/api/users', statusCode:201, responseType:'application/json', delay:150, body:'{ "id": 3, "name": "Charlie", "email": "charlie@example.com" }', headers:{} },
+    { method:'PUT', path:'/api/users/:id', statusCode:200, responseType:'application/json', delay:120, body:'{ "id": 1, "name": "Alice Updated", "email": "alice@example.com" }', headers:{} },
+    { method:'DELETE', path:'/api/users/:id', statusCode:204, responseType:'application/json', delay:80, body:'', headers:{} }
+  ],
+  graphql: [
+    { method:'POST', path:'/graphql', statusCode:200, responseType:'application/json', delay:150, body:'{\n  "data": {\n    "users": [\n      { "id": "1", "name": "Alice", "posts": [{ "id": "p1", "title": "Hello World" }] },\n      { "id": "2", "name": "Bob", "posts": [] }\n    ]\n  }\n}', headers:{} },
+    { method:'POST', path:'/graphql', statusCode:200, responseType:'application/json', delay:200, body:'{\n  "data": {\n    "createUser": { "id": "3", "name": "Charlie" }\n  }\n}', headers:{} }
+  ],
+  errors: [
+    { method:'GET', path:'/error/400', statusCode:400, responseType:'application/json', delay:50, body:'{ "error": "Bad Request", "message": "Invalid parameters" }', headers:{} },
+    { method:'GET', path:'/error/401', statusCode:401, responseType:'application/json', delay:50, body:'{ "error": "Unauthorized", "message": "Authentication required" }', headers:{} },
+    { method:'GET', path:'/error/403', statusCode:403, responseType:'application/json', delay:50, body:'{ "error": "Forbidden", "message": "Insufficient permissions" }', headers:{} },
+    { method:'GET', path:'/error/404', statusCode:404, responseType:'application/json', delay:50, body:'{ "error": "Not Found", "message": "Resource does not exist" }', headers:{} },
+    { method:'GET', path:'/error/500', statusCode:500, responseType:'application/json', delay:500, body:'{ "error": "Internal Server Error", "message": "Something went wrong" }', headers:{} },
+    { method:'GET', path:'/error/503', statusCode:503, responseType:'application/json', delay:1000, body:'{ "error": "Service Unavailable", "message": "Server is overloaded" }', headers:{} }
+  ],
+  auth: [
+    { method:'POST', path:'/api/auth/login', statusCode:200, responseType:'application/json', delay:300, body:'{\n  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",\n  "refreshToken": "dGhpcyBpcyBhIHJlZnJlc2g...\",\n  "expiresIn": 3600\n}', headers:{} },
+    { method:'POST', path:'/api/auth/logout', statusCode:200, responseType:'application/json', delay:100, body:'{ "message": "Logged out" }', headers:{} },
+    { method:'POST', path:'/api/auth/refresh', statusCode:200, responseType:'application/json', delay:200, body:'{\n  "token": "bmV3IGV5SmhiR2NpT2lK...",\n  "expiresIn": 3600\n}', headers:{} },
+    { method:'GET', path:'/api/auth/me', statusCode:200, responseType:'application/json', delay:80, body:'{\n  "id": 1,\n  "name": "Alice",\n  "email": "alice@example.com",\n  "roles": ["admin"]\n}', headers:{ 'Authorization': 'Bearer <token>' } }
+  ],
+  pagination: [
+    { method:'GET', path:'/api/items', statusCode:200, responseType:'application/json', delay:120, body:'{\n  "data": [\n    { "id": 1, "name": "Item 1" },\n    { "id": 2, "name": "Item 2" },\n    { "id": 3, "name": "Item 3" }\n  ],\n  "pagination": {\n    "page": 1,\n    "perPage": 3,\n    "total": 30,\n    "totalPages": 10\n  }\n}', headers:{ 'X-Total-Count': '30' } },
+    { method:'GET', path:'/api/items/:id', statusCode:200, responseType:'application/json', delay:60, body:'{ "id": 1, "name": "Item 1", "description": "A sample item" }', headers:{} }
+  ]
+};
+
+function loadPreset(name) {
+  const p = presets[name];
+  if (!p) return;
+  // Merge: add preset endpoints that don't already exist
+  let added = 0;
+  for (const ep of p) {
+    const exists = endpoints.some(e => e.method === ep.method && e.path === ep.path);
+    if (!exists) { endpoints.push({...ep}); added++; }
+  }
+  saveEndpoints();
+  renderEndpoints();
+  // Switch to endpoints tab
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelector('[data-tab="endpoints"]').classList.add('active');
+  document.getElementById('tab-endpoints').classList.add('active');
+  toast('Loaded ' + added + ' endpoints from "' + name + '" preset');
+}
+
+// ---- Service Worker Mock Layer (Client-Side Simulation) ----
+// Since this runs client-side, we provide a JS API window.httpMock
+// that other scripts on the page can call to simulate requests.
+window.httpMock = {
+  fetch(method, path, body) {
+    return new Promise(resolve => {
+      const result = simulateRequest(method, path, body);
+      if (result.delay) {
+        setTimeout(() => resolve(result), result.delay);
+      } else {
+        resolve(result);
+      }
+    });
+  },
+  getEndpoints() { return [...endpoints]; },
+  getLog() { return [...requestLog]; }
+};
+
+// ---- Init ----
+load();
+renderEndpoints();
+renderLog();
+</script>
+</body>
+</html>
